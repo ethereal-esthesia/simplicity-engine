@@ -115,6 +115,19 @@ target/release/video-player /path/to/video.mp4
 Video formats depend on the platform webview. Missing or unplayable paths are
 reported in the player window.
 
+### Glass sphere experiment
+
+The standalone glass sphere experiment uses Three.js transmission and a local
+studio environment to render a refractive glass shell around 3D forms. Drag to
+orbit, scroll to zoom, and use **Reset view** to return to the initial camera.
+It does not change the main diagram application or require a network connection
+at runtime.
+
+Run `npm run sphere:dev` for the Tauri app, or `npm run sphere:build` to build
+`target/release/glass-sphere`. For a browser, run `npm run build:sphere`, serve
+the repository with `python3 -m http.server`, and open
+`http://localhost:8000/demos/glass-sphere/web/`. WebGL is required.
+
 ## Repository layout
 
 | Path | Purpose |

@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#101411">
+  <title>Glass Sphere — Simplicity Engine</title>
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./generated/main.js"></script>
+</head>
+<body>
+  <main class="app">
+    <header class="topbar">
+      <a class="brand" href="./" aria-label="Glass Sphere home"><span class="brand-mark">◒</span> SIMPLICITY <span class="brand-light">/ EXPERIMENTS</span></a>
+      <span class="edition">OBJECT STUDY <span>001 — 003</span></span>
+    </header>
+
+    <section class="hero" aria-labelledby="title">
+      <div class="intro">
+        <div class="eyebrow"><span class="live-dot"></span> MATERIAL STUDY &nbsp; / &nbsp; 01</div>
+        <h1 id="title">A little world,<br><em>held in glass.</em></h1>
+        <p>Light bends. Perspectives shift. Take a closer look at the beauty of things in between.</p>
+        <div class="intro-line"><span></span> AN INTERACTIVE EXPERIMENT</div>
+      </div>
+
+      <div class="stage" id="stage">
+        <div id="scene" aria-label="Interactive 3D glass sphere. Drag to orbit and scroll to zoom." role="img"></div>
+        <div class="stage-top"><span>FIG. 01</span><span>GLASS / LIGHT / FORM</span></div>
+        <div class="stage-bottom"><span>✳</span> DRAG TO EXPLORE <span class="stage-rule"></span> SCROLL TO ZOOM</div>
+        <p class="scene-error" id="scene-error" role="alert" hidden></p>
+      </div>
+
+      <aside class="details">
+        <div class="detail-heading"><span>THE OBJECT</span><span>↗</span></div>
+        <h2>Light, captured.</h2>
+        <p>A study in transparency and transformation. A glass shell gives a new perspective to the forms within.</p>
+        <div class="divider"></div>
+        <div class="property"><span>MATERIAL</span><strong>Optical glass</strong></div>
+        <div class="property"><span>REFRACTIVE INDEX</span><strong>1.50 IOR</strong></div>
+        <div class="property"><span>ENVIRONMENT</span><strong>Studio light</strong></div>
+        <div class="divider"></div>
+        <button id="reset" type="button"><span>RESET VIEW</span><span>↗</span></button>
+      </aside>
+    </section>
+
+    <footer><span>SIMPLICITY ENGINE <span class="footer-muted">© 2026</span></span><span>MADE TO BE EXPLORED <span class="footer-star">✳</span></span></footer>
+  </main>
+</body>
+</html>

@@ -1,0 +1,46 @@
+:root { color-scheme: dark; font-family: "Helvetica Neue", Helvetica, Arial, sans-serif; background: #101411; color: #e8ebdd; }
+* { box-sizing: border-box; }
+body { margin: 0; min-width: 320px; }
+.app { min-height: 100vh; display: flex; flex-direction: column; padding: 0 5.2%; }
+.topbar, footer { display: flex; align-items: center; justify-content: space-between; min-height: 94px; font-size: 10px; font-weight: 700; letter-spacing: .13em; }
+.topbar { border-bottom: 1px solid #343a32; }
+.brand { color: #e8ebdd; text-decoration: none; display: flex; align-items: center; gap: 9px; }
+.brand-mark { color: #d3ef98; font-size: 22px; line-height: 1; }
+.brand-light, .edition, .footer-muted { color: #788172; }
+.edition span { margin-left: 32px; color: #b6bcae; }
+.hero { flex: 1; display: grid; grid-template-columns: minmax(210px, 1fr) minmax(380px, 1.65fr) minmax(190px, .75fr); gap: 3%; align-items: center; padding: 38px 0; }
+.intro { align-self: center; padding-bottom: 30px; }
+.eyebrow, .intro-line, .detail-heading, .property span, .stage-top, .stage-bottom, button { font-size: 9px; font-weight: 700; letter-spacing: .13em; }
+.eyebrow { color: #b5c29f; display: flex; align-items: center; }
+.live-dot { width: 7px; height: 7px; border-radius: 50%; background: #d2f19d; margin-right: 10px; box-shadow: 0 0 12px #bde786; }
+h1 { font-family: Georgia, "Times New Roman", serif; font-weight: 400; font-size: clamp(38px, 4.1vw, 64px); letter-spacing: -.055em; line-height: 1.05; margin: 29px 0 24px; }
+h1 em { color: #d4efad; font-weight: 400; }
+.intro p, .details p { color: #9aa396; font-size: 13px; line-height: 1.8; max-width: 285px; }
+.intro-line { color: #778273; display: flex; gap: 12px; align-items: center; margin-top: 54px; }
+.intro-line span { width: 28px; height: 1px; background: #a4bf83; }
+.stage { position: relative; width: 100%; aspect-ratio: 1 / 1.08; min-height: 460px; max-height: 690px; overflow: hidden; background: #252d25; border: 1px solid #414a3e; }
+#scene, #scene canvas { display: block; width: 100%; height: 100%; }
+#scene { touch-action: none; cursor: grab; }
+#scene:active { cursor: grabbing; }
+.stage-top, .stage-bottom { pointer-events: none; position: absolute; color: #b2bca9; display: flex; align-items: center; }
+.stage-top { top: 24px; left: 25px; right: 25px; justify-content: space-between; }
+.stage-bottom { bottom: 24px; left: 25px; right: 25px; gap: 10px; font-size: 8px; }
+.stage-bottom > span:first-child { font-size: 16px; color: #d5efad; }
+.stage-rule { width: 22px; height: 1px; background: #7e8d79; }
+.scene-error { position: absolute; inset: 45% 20px auto; text-align: center; color: #fff; line-height: 1.5; }
+.details { padding-left: 10px; }
+.detail-heading { display: flex; justify-content: space-between; color: #a6b0a1; }
+.detail-heading span:last-child { color: #d6eca9; font-size: 16px; }
+h2 { font: 400 28px/1.1 Georgia, serif; letter-spacing: -.04em; margin: 50px 0 15px; }
+.details p { font-size: 12px; }
+.divider { height: 1px; background: #384037; margin: 27px 0; }
+.property { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; margin: 19px 0; }
+.property span { color: #7e897a; font-size: 8px; }
+.property strong { font-size: 11px; font-weight: 400; color: #d6ddcf; }
+button { width: 100%; border: 1px solid #687963; background: transparent; color: #dce8d1; padding: 17px; display: flex; justify-content: space-between; cursor: pointer; }
+button:hover, button:focus-visible { background: #d4efad; color: #101411; outline: none; }
+footer { border-top: 1px solid #343a32; color: #a2ad9e; min-height: 76px; font-size: 9px; }
+.footer-muted { margin-left: 12px; }
+.footer-star { color: #d4efad; font-size: 17px; margin-left: 12px; vertical-align: middle; }
+@media (max-width: 900px) { .hero { grid-template-columns: 1fr 1.25fr; gap: 30px; } .details { grid-column: 1 / -1; display: grid; grid-template-columns: 1fr 1fr; gap: 0 30px; padding: 0; } .detail-heading, .details h2, .details p { grid-column: 1; } .details h2 { margin: 20px 0 0; } .details .divider { display: none; } .property, .details button { grid-column: 2; } .property { margin: 8px 0; } }
+@media (max-width: 600px) { .app { padding: 0 6%; } .topbar { min-height: 72px; } .edition { display: none; } .hero { display: flex; flex-direction: column; align-items: stretch; gap: 28px; padding: 42px 0; } .intro { padding: 0; } h1 { margin: 22px 0 15px; font-size: 44px; } .intro-line { margin-top: 25px; } .stage { min-height: 380px; max-height: none; } .details { display: block; } .details h2 { margin: 24px 0 12px; } .details .divider { display: block; } .property { margin: 18px 0; } footer { gap: 10px; font-size: 8px; } }

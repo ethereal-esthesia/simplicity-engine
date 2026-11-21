@@ -5,6 +5,9 @@
   "scripts": {
     "build:wasm": "node scripts/build-wasm.mjs",
     "build:diagram": "esbuild web/mermaid-renderer.mjs --bundle --platform=browser --format=esm --minify --outfile=web/generated/mermaid-renderer.mjs",
+    "build:sphere": "esbuild demos/glass-sphere/web/main.js --bundle --platform=browser --format=esm --minify --outfile=demos/glass-sphere/web/generated/main.js",
+    "sphere:dev": "cd demos/glass-sphere && tauri dev",
+    "sphere:build": "cd demos/glass-sphere && tauri build --no-bundle -- --locked",
     "build": "tauri build --no-bundle -- --locked",
     "dev": "node scripts/dev.mjs",
     "bundle": "tauri build --bundles app -- --locked",
@@ -13,7 +16,8 @@
     "tauri": "tauri"
   },
   "dependencies": {
-    "mermaid": "12.3.0"
+    "mermaid": "12.3.0",
+    "three": "0.180.0"
   },
   "devDependencies": {
     "@tauri-apps/cli": "2.11.4",

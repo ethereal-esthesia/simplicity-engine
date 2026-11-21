@@ -1,0 +1,29 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Glass Sphere",
+  "version": "0.1.0",
+  "identifier": "dev.simplicityengine.glass-sphere",
+  "build": {
+    "beforeDevCommand": "npm run build:sphere",
+    "beforeBuildCommand": "npm run build:sphere",
+    "frontendDist": "../web"
+  },
+  "app": {
+    "windows": [
+      {
+        "title": "Glass Sphere",
+        "width": 1280,
+        "height": 800,
+        "minWidth": 360,
+        "minHeight": 560
+      }
+    ],
+    "security": {
+      "csp": "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:"
+    }
+  },
+  "bundle": {
+    "active": false,
+    "icon": ["../../../src-tauri/icons/icon.png"]
+  }
+}

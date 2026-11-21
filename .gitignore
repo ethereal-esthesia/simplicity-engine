@@ -14,3 +14,5 @@ __pycache__/
 /web/generated/
 /src-tauri/gen/
 /tests/video-player/src-tauri/gen/
+/demos/glass-sphere/src-tauri/gen/
+/demos/glass-sphere/web/generated/
