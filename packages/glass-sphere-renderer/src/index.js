@@ -137,6 +137,7 @@ export function createGlassSphere(container, {
     }
     previousTime = time;
     controls.update();
+    galaxy?.update(camera);
     renderer.render(scene, camera);
   });
 

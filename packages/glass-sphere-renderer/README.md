@@ -14,12 +14,13 @@ versioned package archive for another app, run:
 npm pack ./packages/glass-sphere-renderer --pack-destination ./dist
 ```
 
-The checked-in archive at `artifacts/ethereal-esthesia-glass-sphere-renderer-0.3.0.tgz`
-is the cross-repository distribution. Install it from a raw GitHub URL pinned
-to the exact engine commit, then commit the consuming app's lockfile:
+The archive at `artifacts/ethereal-esthesia-glass-sphere-renderer-0.3.2.tgz`
+is the cross-repository distribution. Once the archive is committed and pushed,
+install it from a raw GitHub URL pinned to the exact engine commit, then commit
+the consuming app's lockfile:
 
 ```sh
-npm install https://raw.githubusercontent.com/ethereal-esthesia/simplicity-engine/<commit-sha>/packages/glass-sphere-renderer/artifacts/ethereal-esthesia-glass-sphere-renderer-0.3.0.tgz
+npm install https://raw.githubusercontent.com/ethereal-esthesia/simplicity-engine/<commit-sha>/packages/glass-sphere-renderer/artifacts/ethereal-esthesia-glass-sphere-renderer-0.3.2.tgz
 ```
 
 This keeps the package installable without publishing it to a package registry.
@@ -53,11 +54,16 @@ callback invoked if the WebGL context is lost.
 
 `galaxyImage` is optional 8-bit RGBA `ImageData` (or an object with `width`,
 `height`, and a `Uint8ClampedArray` or `Uint8Array` of RGBA bytes). It produces
-a deterministic rotating 3D point cloud from luminance-weighted image pixels.
-Each star is colored from its sampled pixel and drawn with a larger,
-pixel-area-sampled Gaussian blur. Most stars lie in a thin disc with a thicker
-central bulge; a smaller fraction form a diffuse 3D halo. Black and transparent
-pixels generate no stars, and the scene is dimmed when an image is supplied.
+a deterministic rotating 3D point cloud. Local brightness peaks seed compact
+stars, while the remaining diffuse light is approximated by a bounded grid of
+larger, image-colored Gaussian glows. Both layers blend additively. A sparse
+set of compact accents remains visible as disc and glow exposure adapts to the
+viewing angle. Most stars
+lie in a thin disc with a thicker central bulge; a smaller fraction form a 3D
+halo. The result is an artistic approximation, not reconstructed star positions
+or a mathematical best fit. A small brightness floor suppresses background
+noise, so very faint diffuse light may not appear. Black and transparent pixels
+generate no light, and the scene is dimmed when an image is supplied.
 There is no image plane or photographic backing. The galaxy rotates in its own
 plane rather than turning edge-on. The approach
 adapts LModL's `ImagePlot` (Shane Reilly et al., GPL-3.0-or-later). When no
