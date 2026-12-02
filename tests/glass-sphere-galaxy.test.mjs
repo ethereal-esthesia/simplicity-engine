@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { AdditiveBlending, Color, Group, PerspectiveCamera, SRGBColorSpace } from 'three';
 import { createGalaxy, separateGalaxyImage } from '../packages/glass-sphere-renderer/src/galaxy.js';
+import { depthRange, extractGalaxyDepthProfiles } from '../packages/glass-sphere-renderer/src/galaxy-depth.js';
 
 function image(width, height, rgb = [0, 0, 0]) {
   const data = new Uint8ClampedArray(width * height * 4);
@@ -162,4 +163,91 @@ test('invalid input throws and both components dispose their resources', () => {
   }
   galaxy.dispose();
   assert.equal(disposed, 9);
+});
+
+function sideReference(thickness = 1) {
+  const side = image(128, 64);
+  for (let y = 0; y < 64; y++) {
+    for (let x = 0; x < 128; x++) {
+      const radius = Math.abs(x - 64) / 64;
+      const z = Math.abs(y - 32);
+      const width = thickness * (3 + 9 * (1 - radius));
+      const halo = 75 * Math.exp(-((z / width) ** 2));
+      const core = 160 * (1 - radius) ** 3 * Math.exp(-((z / (width * 0.45)) ** 2));
+      const lane = z < 2 * thickness ? 0.3 : 1;
+      const value = Math.min(255, Math.round((halo + core) * lane));
+      setPixel(side, x, y, [value, value, value, 255]);
+    }
+  }
+  return side;
+}
+
+test('three distinct radial Gaussian ranges are extracted from a side reference', () => {
+  const profiles = extractGalaxyDepthProfiles(sideReference());
+  for (const profile of Object.values(profiles)) {
+    assert.equal(profile.length, 16);
+    assert.ok(profile.every(value => value >= 0.012 && value <= 0.4));
+    assert.ok(depthRange(profile, 0.1) !== depthRange(profile, 0.8));
+  }
+  assert.notDeepEqual(profiles.stars, profiles.halo);
+  assert.notDeepEqual(profiles.halo, profiles.bright);
+  assert.notDeepEqual(profiles.stars, profiles.bright);
+  assert.throws(() => extractGalaxyDepthProfiles(image(16, 8)), /no usable galaxy light/);
+  assert.throws(() => extractGalaxyDepthProfiles({ width: 3, height: 3, data: [] }), TypeError);
+  const transparent = sideReference();
+  for (let i = 3; i < transparent.data.length; i += 4) transparent.data[i] = 0;
+  assert.throws(() => extractGalaxyDepthProfiles(transparent), /no usable galaxy light/);
+});
+
+test('side image changes only the deterministic depth sampling, not layer counts or colors', () => {
+  const top = image(48, 48, [30, 20, 10]);
+  for (let y = 18; y < 30; y++) {
+    for (let x = 18; x < 30; x++) setPixel(top, x, y, [255, 220, 180, 255]);
+  }
+  const a = createGalaxy(top, sideReference());
+  const repeat = createGalaxy(top, sideReference());
+  const b = createGalaxy(top, sideReference(1.6));
+  const profiles = extractGalaxyDepthProfiles(sideReference());
+  const glowPositions = a.points.children[0].geometry.attributes.position.array;
+  for (let i = 0; i < glowPositions.length; i += 27) {
+    const radius = Math.hypot(glowPositions[i], glowPositions[i + 1]) / 1.2;
+    const range = depthRange(profiles.halo, radius);
+    const depths = Array.from({ length: 9 }, (_, j) => glowPositions[i + j * 3 + 2] / range);
+    assert.ok(Math.abs(depths[4]) < 1e-7);
+    assert.equal(depths.filter(z => Math.abs(z) < 0.6).length, 5);
+    assert.equal(depths.filter(z => Math.abs(z) > 1).length, 2);
+    assert.ok(Math.abs(depths.reduce((sum, z) => sum + z, 0)) < 1e-6);
+    assert.ok(depths.some(z => z < -1) && depths.some(z => z > 1));
+    for (let j = 1; j < depths.length; j++) {
+      assert.ok(depths[j] > depths[j - 1]);
+    }
+  }
+  assert.ok(Math.abs(a.points.children[0].material.opacity * 9 - 0.42) < 1e-10);
+  for (const [layerA, layerRepeat, layerB] of [
+    [a.points, repeat.points, b.points],
+    [a.points.children[0], repeat.points.children[0], b.points.children[0]],
+    [a.points.children[1], repeat.points.children[1], b.points.children[1]],
+  ]) {
+    const positions = layerA.geometry.attributes.position.array;
+    assert.ok(positions.length > 0);
+    assert.equal(layerA.geometry.attributes.position.count, layerB.geometry.attributes.position.count);
+    assert.deepEqual(layerA.geometry.attributes.color.array, layerB.geometry.attributes.color.array);
+    assert.deepEqual(positions, layerRepeat.geometry.attributes.position.array);
+    assert.notDeepEqual(positions, layerB.geometry.attributes.position.array);
+    assert.equal(layerA.material.opacity, layerB.material.opacity);
+    const otherPositions = layerB.geometry.attributes.position.array;
+    for (let i = 0; i < positions.length; i += 3) {
+      assert.equal(positions[i], otherPositions[i]);
+      assert.equal(positions[i + 1], otherPositions[i + 1]);
+    }
+  }
+  let disposed = 0;
+  for (const resource of [a.points.geometry, a.points.material, a.points.material.map,
+    ...a.points.children.flatMap(child => [child.geometry, child.material])]) {
+    resource.addEventListener('dispose', () => disposed++);
+  }
+  a.dispose();
+  assert.equal(disposed, 9);
+  repeat.dispose();
+  b.dispose();
 });

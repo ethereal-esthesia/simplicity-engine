@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { createSnowTexture } from './snow.js';
+import { depthRange, extractGalaxyDepthProfiles } from './galaxy-depth.js';
 
 const POINT_COUNT = 16000;
 const MAX_SAMPLES = 65536;
@@ -7,6 +8,8 @@ const GALAXY_RADIUS = 1.2;
 const TILE_SIZE = 12;
 const BRIGHT_THRESHOLD = 0.6;
 const GLOW_DEPTH_SAMPLES = [-1.4, -0.45, 0.45, 1.4];
+// Midpoints of nine equal-probability strata of a standard normal distribution.
+const PROFILE_GLOW_DEPTH_SAMPLES = [-1.593, -0.967, -0.589, -0.282, 0, 0.282, 0.589, 0.967, 1.593];
 
 export function separateGalaxyImage(image) {
   const { width, height, data } = image ?? {};
@@ -129,8 +132,9 @@ export function separateGalaxyImage(image) {
   return { stars, cumulative, total, diffuse, bright, width, height, scale, data };
 }
 
-export function createGalaxy(image) {
+export function createGalaxy(image, sideImage) {
   const { stars, cumulative, total, diffuse, bright, width, height, scale, data } = separateGalaxyImage(image);
+  const profiles = sideImage === undefined ? null : extractGalaxyDepthProfiles(sideImage);
   let seed = 0x6d2b79f5;
   const random = () => {
     seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
@@ -158,13 +162,25 @@ export function createGalaxy(image) {
       y += normal() * 0.11;
     }
     const bulge = Math.max(0, 1 - Math.hypot(x, y) / GALAXY_RADIUS);
-    let z = normal() * (halo ? 0.22 + 0.12 * bulge : 0.025 + 0.12 * bulge ** 2);
-    const distance = Math.hypot(x, y, z);
-    if (distance > 1.26) {
-      const factor = 1.26 / distance;
-      x *= factor;
-      y *= factor;
-      z *= factor;
+    let z = normal() * (profiles
+      ? depthRange(profiles.stars, Math.hypot(x, y) / GALAXY_RADIUS)
+      : halo ? 0.22 + 0.12 * bulge : 0.025 + 0.12 * bulge ** 2);
+    if (profiles) {
+      const radialDistance = Math.hypot(x, y);
+      if (radialDistance > 1.26) {
+        x *= 1.26 / radialDistance;
+        y *= 1.26 / radialDistance;
+      }
+      const limit = Math.sqrt(Math.max(0, 1.26 ** 2 - x * x - y * y));
+      z = Math.max(-limit, Math.min(limit, z));
+    } else {
+      const distance = Math.hypot(x, y, z);
+      if (distance > 1.26) {
+        const factor = 1.26 / distance;
+        x *= factor;
+        y *= factor;
+        z *= factor;
+      }
     }
     positions.set([x, y, z], i * 3);
     color.setRGB(data[pixel.offset] / 255, data[pixel.offset + 1] / 255, data[pixel.offset + 2] / 255, THREE.SRGBColorSpace);
@@ -200,7 +216,8 @@ export function createGalaxy(image) {
   });
   const accents = new THREE.Points(accentGeometry, accentMaterial);
 
-  const glowPositions = new Float32Array(diffuse.length * GLOW_DEPTH_SAMPLES.length * 3);
+  const glowDepths = profiles ? PROFILE_GLOW_DEPTH_SAMPLES : GLOW_DEPTH_SAMPLES;
+  const glowPositions = new Float32Array(diffuse.length * glowDepths.length * 3);
   const glowColors = new Float32Array(glowPositions.length);
   diffuse.forEach((tile, i) => {
     const x = (tile.x - width / 2) * scale;
@@ -209,9 +226,11 @@ export function createGalaxy(image) {
     const centerZ = Math.max(-0.02, Math.min(0.02, normal() * 0.02));
     color.setRGB(tile.r / 255, tile.g / 255, tile.b / 255, THREE.SRGBColorSpace);
     const gain = 0.8 * tile.strength / Math.max(color.r, color.g, color.b);
-    GLOW_DEPTH_SAMPLES.forEach((depth, j) => {
-      const offset = (i * GLOW_DEPTH_SAMPLES.length + j) * 3;
-      glowPositions.set([x, y, centerZ + depth * (0.04 + 0.12 * bulge)], offset);
+    glowDepths.forEach((depth, j) => {
+      const offset = (i * glowDepths.length + j) * 3;
+      glowPositions.set([x, y, profiles
+        ? depth * depthRange(profiles.halo, Math.hypot(x, y) / GALAXY_RADIUS)
+        : centerZ + depth * (0.04 + 0.12 * bulge)], offset);
       glowColors.set([color.r * gain, color.g * gain, color.b * gain], offset);
     });
   });
@@ -220,7 +239,7 @@ export function createGalaxy(image) {
   glowGeometry.setAttribute('color', new THREE.BufferAttribute(glowColors, 3));
   const glowMaterial = new THREE.PointsMaterial({
     size: 1.0, map: texture, vertexColors: true, transparent: true,
-    opacity: 0.42 / GLOW_DEPTH_SAMPLES.length, depthWrite: false, blending: THREE.AdditiveBlending,
+    opacity: 0.42 / glowDepths.length, depthWrite: false, blending: THREE.AdditiveBlending,
   });
   const glow = new THREE.Points(glowGeometry, glowMaterial);
   points.add(glow);
@@ -230,7 +249,9 @@ export function createGalaxy(image) {
   bright.forEach((tile, i) => {
     const x = (tile.x - width / 2) * scale;
     const y = (height / 2 - tile.y) * scale;
-    brightPositions.set([x, y, Math.max(-0.2, Math.min(0.2, normal() * 0.08))], i * 3);
+    const brightRange = profiles ? depthRange(profiles.bright, Math.hypot(x, y) / GALAXY_RADIUS) : 0.08;
+    const limit = profiles ? 0.4 : 0.2;
+    brightPositions.set([x, y, Math.max(-limit, Math.min(limit, normal() * brightRange))], i * 3);
     color.setRGB(tile.r / 255, tile.g / 255, tile.b / 255, THREE.SRGBColorSpace);
     const gain = 1.4 * Math.sqrt(tile.strength) / Math.max(color.r, color.g, color.b);
     brightColors.set([color.r * gain, color.g * gain, color.b * gain], i * 3);
@@ -259,7 +280,7 @@ export function createGalaxy(image) {
       // Reduce accumulated disc light edge-on without dimming the sparse accents.
       const exposure = 0.22 + 0.78 * projection;
       material.opacity = 0.35 * exposure;
-      glowMaterial.opacity = 0.42 * exposure / GLOW_DEPTH_SAMPLES.length;
+      glowMaterial.opacity = 0.42 * exposure / glowDepths.length;
       brightMaterial.opacity = 0.5 * exposure;
     },
     dispose() {

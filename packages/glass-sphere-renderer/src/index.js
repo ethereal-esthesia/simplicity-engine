@@ -12,6 +12,7 @@ export function createGlassSphere(container, {
   onContextLost,
   snow = false,
   galaxyImage,
+  galaxySideImage,
   background = 'black',
 } = {}) {
   if (!container || typeof container.append !== 'function') {
@@ -19,11 +20,14 @@ export function createGlassSphere(container, {
   }
 
   validateBackground(background);
+  if (galaxySideImage !== undefined && galaxyImage === undefined) {
+    throw new TypeError('galaxySideImage requires galaxyImage.');
+  }
+  const galaxy = galaxyImage === undefined ? null : createGalaxy(galaxyImage, galaxySideImage);
   const scene = new THREE.Scene();
   const hemisphere = new THREE.HemisphereLight(0xffffff, 0x303030, 1.3);
   const rim = new THREE.DirectionalLight(0xffffff, 2);
   const sceneBackground = createSceneBackground(scene, hemisphere, rim, background);
-  const galaxy = galaxyImage === undefined ? null : createGalaxy(galaxyImage);
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
   renderer.outputColorSpace = THREE.SRGBColorSpace;

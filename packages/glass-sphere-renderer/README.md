@@ -17,13 +17,13 @@ versioned package archive for another app, run:
 npm pack ./packages/glass-sphere-renderer --pack-destination ./dist
 ```
 
-The archive at `artifacts/ethereal-esthesia-glass-sphere-renderer-0.3.8.tgz`
-is the cross-repository distribution. Once the archive is committed and pushed,
+The archive at `artifacts/ethereal-esthesia-glass-sphere-renderer-0.4.0-experimental.2.tgz`
+is the experimental local distribution. Once the archive is committed and pushed,
 install it from a raw GitHub URL pinned to the exact engine commit, then commit
 the consuming app's lockfile:
 
 ```sh
-npm install https://raw.githubusercontent.com/ethereal-esthesia/simplicity-engine/<commit-sha>/packages/glass-sphere-renderer/artifacts/ethereal-esthesia-glass-sphere-renderer-0.3.8.tgz
+npm install https://raw.githubusercontent.com/ethereal-esthesia/simplicity-engine/<commit-sha>/packages/glass-sphere-renderer/artifacts/ethereal-esthesia-glass-sphere-renderer-0.4.0-experimental.2.tgz
 ```
 
 This keeps the package installable without publishing it to a package registry.
@@ -36,6 +36,7 @@ import { createGlassSphere } from '@ethereal-esthesia/glass-sphere-renderer';
 
 const sphere = createGlassSphere(document.querySelector('#scene'), {
   galaxyImage: imageData, // ImageData from a host-owned, decoded image
+  galaxySideImage: sideImageData, // optional experimental edge-on reference
   snow: true,
   background: 'black',
   reducedMotion: matchMedia('(prefers-reduced-motion: reduce)'),
@@ -88,23 +89,37 @@ most 256 pixels on its longest side before reading its pixels. The renderer
 otherwise samples a regular grid of at most 65,536 locations.
 Galaxy rotation pauses when `reducedMotion.matches` is true.
 
-### Future galaxy depth profiles
+### Experimental galaxy depth profiles
 
-This is a design note, not current renderer behavior. Use the
-[NOIRLab NGC 891 edge-on image](https://noirlab.edu/public/images/iotw2023a/)
-as a reference for three separate 2D radius-versus-Gaussian-range profiles:
+`galaxySideImage` optionally supplies a host-owned edge-on reference, such as
+the [NOIRLab NGC 891 image](https://noirlab.edu/public/images/iotw2023a/).
+It uses the same RGBA input format as `galaxyImage` and requires that option.
+Align the galaxy horizontally, center and tightly crop the full disc, mask
+unrelated objects and sky transparent, and resize to at most 256 pixels on the
+longest side, preserving aspect ratio. The renderer extracts three separate
+radius-versus-Gaussian-range profiles:
 
 - Stars: the dark central region.
 - Diffuse halo: the bright outer region.
 - Bright inner halo: the brightest inner region.
 
-For each component, its profile guides the Gaussian distribution along the
-third axis at a given radius. The top-down image alone determines each type's
-brightness and total; the edge-on profiles determine depth range, not intensity
-or count. This is an artistic modeling assumption: the dark dust lane does not
-establish the presence or absence of stars, and the result is not a scientific
-reconstruction. Range extraction, units, and normalization remain to be
-specified.
+At each radius the algorithm uses a 3×3 median to suppress small foreground
+sources and estimates brightness-weighted vertical root-mean-square ranges:
+dark-lane contrast for stars, lower-intensity light for diffuse halo, and the
+brightest light for the inner halo. It smooths neighboring radial bins and
+fills missing bins from the nearest available range. The ranges use the cropped
+disc width as scale and are bounded; they are not astronomical measurements.
+Each range guides its component's third-axis Gaussian samples. Diffuse halo
+glows use nine equal-probability Gaussian strata, including the center, with
+opacity normalized across samples. The top-down
+image alone determines each type's brightness, colors and total; the edge-on
+profiles determine depth range, not intensity or count. The masked image must
+contain a visible dark lane, halo and bright core or extraction throws. Omit
+`galaxySideImage` to preserve the original sampling.
+
+This is an artistic modeling assumption: the dark dust lane does not establish
+the presence or absence of stars. The three overlapping image regions cannot be
+uniquely separated, and this is not a scientific reconstruction.
 
 Reference credit: KPNO/NOIRLab/NSF/AURA. Acknowledgments: PI M.T. Patterson
 (New Mexico State University); image processing Travis Rector (University of

@@ -11,6 +11,12 @@ test('invalid initial background is rejected before creating a renderer', () => 
   }), TypeError);
 });
 
+test('a side image cannot be supplied without a top image', () => {
+  assert.throws(() => createGlassSphere({ append() {} }, {
+    galaxySideImage: {}, reducedMotion: { matches: true },
+  }), /requires galaxyImage/);
+});
+
 test('background switching reuses the ocean texture, changes lighting, and disposes once', () => {
   const previousDocument = globalThis.document;
   const stops = [];
