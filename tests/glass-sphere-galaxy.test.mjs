@@ -29,6 +29,27 @@ test('isolated compact sources are separated from smooth diffuse light', () => {
   const isolatedResult = separateGalaxyImage(isolated);
   assert.equal(isolatedResult.stars.length, 1);
   assert.ok(isolatedResult.diffuse.every(tile => tile.strength < 0.001));
+  assert.equal(isolatedResult.bright.length, 0);
+});
+
+test('only extended bright regions contribute to the luminous layer', () => {
+  const source = image(24, 24, [80, 60, 40]);
+  assert.equal(separateGalaxyImage(source).bright.length, 0);
+  for (let y = 8; y < 16; y++) {
+    for (let x = 8; x < 16; x++) setPixel(source, x, y, [255, 220, 150, 255]);
+  }
+  const bright = separateGalaxyImage(source).bright;
+  assert.ok(bright.length > 0);
+  assert.ok(bright.every(tile => tile.r > tile.g && tile.g > tile.b && tile.strength > 0));
+  const galaxy = createGalaxy(source);
+  const layer = galaxy.points.children[1];
+  assert.equal(layer.geometry.attributes.position.count, bright.length);
+  assert.equal(layer.material.blending, AdditiveBlending);
+  assert.equal(layer.material.depthWrite, false);
+  assert.equal(layer.material.map, galaxy.points.material.map);
+  const colors = layer.geometry.attributes.color.array;
+  assert.ok(colors[0] > colors[1] && colors[1] > colors[2]);
+  galaxy.dispose();
 });
 
 test('black and transparent pixels produce no stars or diffuse light', () => {
@@ -37,9 +58,11 @@ test('black and transparent pixels produce no stars or diffuse light', () => {
   const separated = separateGalaxyImage(source);
   assert.equal(separated.stars.length, 0);
   assert.equal(separated.diffuse.length, 0);
+  assert.equal(separated.bright.length, 0);
   const galaxy = createGalaxy(source);
   assert.equal(galaxy.points.geometry.attributes.position.count, 0);
   assert.equal(galaxy.points.children[0].geometry.attributes.position.count, 0);
+  assert.equal(galaxy.points.children[1].geometry.attributes.position.count, 0);
   galaxy.dispose();
 });
 
@@ -51,10 +74,21 @@ test('3D stars and diffuse glows are deterministic, image colored, and additive'
   const positions = a.points.geometry.attributes.position.array;
   const colors = a.points.geometry.attributes.color.array;
   const glow = a.points.children[0];
-  const accents = a.points.children[1];
+  const accents = a.points.children[2];
+  const tiles = separateGalaxyImage(source).diffuse;
   assert.equal(positions.length, 16000 * 3);
   assert.deepEqual(positions, b.points.geometry.attributes.position.array);
   assert.deepEqual(glow.geometry.attributes.position.array, b.points.children[0].geometry.attributes.position.array);
+  assert.equal(glow.geometry.attributes.position.count, tiles.length * 4);
+  assert.ok(glow.material.opacity * 4 <= 0.42 + 1e-10);
+  const glowPositions = glow.geometry.attributes.position.array;
+  for (let i = 0; i < tiles.length; i++) {
+    const offset = i * 12;
+    const depths = [glowPositions[offset + 2], glowPositions[offset + 5], glowPositions[offset + 8], glowPositions[offset + 11]];
+    assert.ok(depths[0] < depths[1] && depths[1] < depths[2] && depths[2] < depths[3]);
+    assert.ok(depths[3] - depths[0] > 0.1);
+    for (let j = 0; j < 4; j++) assert.ok(Math.hypot(...glowPositions.slice(offset + j * 3, offset + j * 3 + 3)) < 1.42);
+  }
   const expected = new Color().setRGB(200 / 255, 80 / 255, 40 / 255, SRGBColorSpace);
   assert.ok(Math.abs(colors[1] / colors[0] - expected.g / expected.r) < 1e-6);
   assert.ok(Math.abs(colors[2] / colors[0] - expected.b / expected.r) < 1e-6);
@@ -90,22 +124,26 @@ test('exposure adapts to the galaxy plane while distinct star accents stay visib
   parent.add(galaxy.points);
   const camera = new PerspectiveCamera();
   const glow = galaxy.points.children[0];
-  const accents = galaxy.points.children[1];
+  const bright = galaxy.points.children[1];
+  const accents = galaxy.points.children[2];
   camera.position.set(0, 0, 7);
   galaxy.update(camera);
   const faceStarOpacity = galaxy.points.material.opacity;
   const faceGlowOpacity = glow.material.opacity;
+  const faceBrightOpacity = bright.material.opacity;
   const accentOpacity = accents.material.opacity;
   camera.position.set(7, 0, 0);
   galaxy.update(camera);
   assert.ok(galaxy.points.material.opacity < faceStarOpacity * 0.3);
   assert.ok(glow.material.opacity < faceGlowOpacity * 0.3);
+  assert.ok(bright.material.opacity < faceBrightOpacity * 0.3);
   assert.ok(glow.material.opacity > 0);
   assert.equal(accents.material.opacity, accentOpacity);
   parent.rotation.y = Math.PI / 2;
   galaxy.update(camera);
   assert.ok(Math.abs(galaxy.points.material.opacity - faceStarOpacity) < 1e-10);
   assert.ok(Math.abs(glow.material.opacity - faceGlowOpacity) < 1e-10);
+  assert.ok(Math.abs(bright.material.opacity - faceBrightOpacity) < 1e-10);
   galaxy.dispose();
 });
 
@@ -116,11 +154,12 @@ test('invalid input throws and both components dispose their resources', () => {
   setPixel(source, 1, 1, [255, 255, 255, 255]);
   const galaxy = createGalaxy(source);
   const glow = galaxy.points.children[0];
-  const accents = galaxy.points.children[1];
+  const bright = galaxy.points.children[1];
+  const accents = galaxy.points.children[2];
   let disposed = 0;
-  for (const resource of [galaxy.points.geometry, galaxy.points.material, galaxy.points.material.map, glow.geometry, glow.material, accents.geometry, accents.material]) {
+  for (const resource of [galaxy.points.geometry, galaxy.points.material, galaxy.points.material.map, glow.geometry, glow.material, bright.geometry, bright.material, accents.geometry, accents.material]) {
     resource.addEventListener('dispose', () => disposed++);
   }
   galaxy.dispose();
-  assert.equal(disposed, 7);
+  assert.equal(disposed, 9);
 });

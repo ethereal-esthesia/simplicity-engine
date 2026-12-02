@@ -1,19 +1,28 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { createSnow } from './snow.js';
 import { createGalaxy } from './galaxy.js';
+import { createBaseReflection } from './reflection.js';
+import { createSceneBackground, validateBackground } from './background.js';
 
 export function createGlassSphere(container, {
   reducedMotion = matchMedia('(prefers-reduced-motion: reduce)'),
   onContextLost,
   snow = false,
   galaxyImage,
+  background = 'black',
 } = {}) {
   if (!container || typeof container.append !== 'function') {
     throw new TypeError('createGlassSphere requires a container element.');
   }
 
+  validateBackground(background);
+  const scene = new THREE.Scene();
+  const hemisphere = new THREE.HemisphereLight(0xffffff, 0x303030, 1.3);
+  const rim = new THREE.DirectionalLight(0xffffff, 2);
+  const sceneBackground = createSceneBackground(scene, hemisphere, rim, background);
   const galaxy = galaxyImage === undefined ? null : createGalaxy(galaxyImage);
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
@@ -24,8 +33,6 @@ export function createGlassSphere(container, {
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   container.append(renderer.domElement);
 
-  const scene = new THREE.Scene();
-  scene.background = new THREE.Color(galaxy ? '#080d12' : '#263028');
   const pmrem = new THREE.PMREMGenerator(renderer);
   const room = new RoomEnvironment();
   const environment = pmrem.fromScene(room, 0.04);
@@ -35,9 +42,9 @@ export function createGlassSphere(container, {
   pmrem.dispose();
 
   const camera = new THREE.PerspectiveCamera(36, 1, 0.1, 100);
-  camera.position.set(0, 1.25, 7.3);
+  camera.position.set(0, 1.25, 8.3);
   const controls = new OrbitControls(camera, renderer.domElement);
-  controls.target.set(0, 0.25, 0);
+  controls.target.set(0, 0.05, 0);
   controls.enableDamping = true;
   controls.enablePan = false;
   controls.minDistance = 4.7;
@@ -47,8 +54,8 @@ export function createGlassSphere(container, {
   controls.update();
   controls.saveState();
 
-  scene.add(new THREE.HemisphereLight(0xe4f6db, 0x303828, 1.3));
-  const key = new THREE.DirectionalLight(0xfff5dd, 3.2);
+  scene.add(hemisphere);
+  const key = new THREE.DirectionalLight(0xffffff, 3.2);
   key.position.set(-3, 6, 4);
   key.castShadow = true;
   key.shadow.mapSize.set(1024, 1024);
@@ -58,46 +65,31 @@ export function createGlassSphere(container, {
   key.shadow.camera.bottom = -4;
   key.shadow.bias = -0.0002;
   scene.add(key);
-  const rim = new THREE.DirectionalLight(0xc5e9bb, 2);
   rim.position.set(4, 2, -3);
   scene.add(rim);
 
-  const floor = new THREE.Mesh(
-    new THREE.PlaneGeometry(200, 200),
-    galaxy
-      ? new THREE.MeshBasicMaterial({ color: '#080d12', toneMapped: false })
-      : new THREE.MeshStandardMaterial({ color: '#303b30', roughness: 0.88 }),
-  );
-  floor.rotation.x = -Math.PI / 2;
-  floor.position.y = -1.52;
-  floor.receiveShadow = true;
-  scene.add(floor);
-
-  const plinth = new THREE.Mesh(
-    new THREE.CylinderGeometry(1.48, 1.52, 0.18, 96),
-    new THREE.MeshStandardMaterial({ color: '#a6ad91', roughness: 0.5, metalness: 0.18 }),
-  );
-  plinth.position.y = -1.43;
+  const baseMaterial = new THREE.MeshStandardMaterial({ color: '#101318', roughness: 0.55, metalness: 0.3 });
+  const plinth = new THREE.Mesh(new RoundedBoxGeometry(3.04, 0.38, 3.04, 4, 0.055), baseMaterial);
+  plinth.position.y = -1.58;
   plinth.receiveShadow = true;
   scene.add(plinth);
-  const ring = new THREE.Mesh(
-    new THREE.TorusGeometry(1.38, 0.012, 8, 128),
-    new THREE.MeshStandardMaterial({ color: '#d9e8c1', metalness: 0.72, roughness: 0.25 }),
-  );
-  ring.rotation.x = Math.PI / 2;
-  ring.position.y = -1.33;
-  scene.add(ring);
+  const top = new THREE.Mesh(new RoundedBoxGeometry(2.84, 0.1, 2.84, 4, 0.04), baseMaterial);
+  top.position.y = -1.39;
+  top.receiveShadow = true;
+  scene.add(top);
+  const reflection = createBaseReflection();
+  scene.add(reflection);
 
   const glass = new THREE.Mesh(
     new THREE.SphereGeometry(1.42, 96, 64),
     new THREE.MeshPhysicalMaterial({
-      color: '#f5fff0',
+      color: '#ffffff',
       metalness: 0,
       roughness: 0.025,
       transmission: 1,
       thickness: 0.55,
       ior: 1.5,
-      attenuationColor: '#c4e5c4',
+      attenuationColor: '#ffffff',
       attenuationDistance: 6,
       envMapIntensity: 1,
     }),
@@ -143,6 +135,7 @@ export function createGlassSphere(container, {
 
   let disposed = false;
   return {
+    setBackground: sceneBackground.setBackground,
     reset() {
       controls.reset();
     },
@@ -161,6 +154,9 @@ export function createGlassSphere(container, {
         scene.remove(flurries.points);
         flurries.dispose();
       }
+      scene.remove(reflection);
+      reflection.geometry.dispose();
+      reflection.dispose();
       const geometries = new Set();
       const materials = new Set();
       scene.traverse(object => {
@@ -170,6 +166,7 @@ export function createGlassSphere(container, {
       });
       geometries.forEach(geometry => geometry.dispose());
       materials.forEach(material => material.dispose());
+      sceneBackground.dispose();
       environment.texture.dispose();
       renderer.dispose();
       renderer.domElement.remove();

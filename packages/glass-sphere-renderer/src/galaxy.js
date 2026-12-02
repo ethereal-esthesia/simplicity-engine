@@ -5,6 +5,8 @@ const POINT_COUNT = 16000;
 const MAX_SAMPLES = 65536;
 const GALAXY_RADIUS = 1.2;
 const TILE_SIZE = 12;
+const BRIGHT_THRESHOLD = 0.6;
+const GLOW_DEPTH_SAMPLES = [-1.4, -0.45, 0.45, 1.4];
 
 export function separateGalaxyImage(image) {
   const { width, height, data } = image ?? {};
@@ -72,6 +74,7 @@ export function separateGalaxyImage(image) {
   }
 
   const diffuse = [];
+  const bright = [];
   for (let row = 0; row < rows; row += TILE_SIZE) {
     for (let column = 0; column < columns; column += TILE_SIZE) {
       let r = 0;
@@ -81,6 +84,12 @@ export function separateGalaxyImage(image) {
       let x = 0;
       let y = 0;
       let count = 0;
+      let brightR = 0;
+      let brightG = 0;
+      let brightB = 0;
+      let brightX = 0;
+      let brightY = 0;
+      let brightWeight = 0;
       for (let dy = 0; dy < TILE_SIZE && row + dy < rows; dy++) {
         for (let dx = 0; dx < TILE_SIZE && column + dx < columns; dx++) {
           const sample = samples[(row + dy) * columns + column + dx];
@@ -88,6 +97,16 @@ export function separateGalaxyImage(image) {
           count++;
           const index = (row + dy) * columns + column + dx;
           const intensity = luminance[index];
+          const brightW = Math.max(0, diffuseLuminance[index] - BRIGHT_THRESHOLD);
+          if (brightW) {
+            const fraction = diffuseLuminance[index] / intensity;
+            brightR += data[sample.offset] * sample.alpha * fraction * brightW;
+            brightG += data[sample.offset + 1] * sample.alpha * fraction * brightW;
+            brightB += data[sample.offset + 2] * sample.alpha * fraction * brightW;
+            brightX += (sample.x + sample.sampleWidth / 2) * brightW;
+            brightY += (sample.y + sample.sampleHeight / 2) * brightW;
+            brightWeight += brightW;
+          }
           const w = Math.max(0, diffuseLuminance[index] - 0.03);
           if (!w) continue;
           const diffuseFraction = diffuseLuminance[index] / intensity;
@@ -100,13 +119,18 @@ export function separateGalaxyImage(image) {
         }
       }
       if (weight > 0) diffuse.push({ x: x / weight, y: y / weight, r: r / weight, g: g / weight, b: b / weight, strength: weight / count });
+      if (brightWeight > 0) bright.push({
+        x: brightX / brightWeight, y: brightY / brightWeight,
+        r: brightR / brightWeight, g: brightG / brightWeight, b: brightB / brightWeight,
+        strength: brightWeight / count,
+      });
     }
   }
-  return { stars, cumulative, total, diffuse, width, height, scale, data };
+  return { stars, cumulative, total, diffuse, bright, width, height, scale, data };
 }
 
 export function createGalaxy(image) {
-  const { stars, cumulative, total, diffuse, width, height, scale, data } = separateGalaxyImage(image);
+  const { stars, cumulative, total, diffuse, bright, width, height, scale, data } = separateGalaxyImage(image);
   let seed = 0x6d2b79f5;
   const random = () => {
     seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
@@ -176,27 +200,49 @@ export function createGalaxy(image) {
   });
   const accents = new THREE.Points(accentGeometry, accentMaterial);
 
-  const glowPositions = new Float32Array(diffuse.length * 3);
-  const glowColors = new Float32Array(diffuse.length * 3);
+  const glowPositions = new Float32Array(diffuse.length * GLOW_DEPTH_SAMPLES.length * 3);
+  const glowColors = new Float32Array(glowPositions.length);
   diffuse.forEach((tile, i) => {
     const x = (tile.x - width / 2) * scale;
     const y = (height / 2 - tile.y) * scale;
     const bulge = Math.max(0, 1 - Math.hypot(x, y) / GALAXY_RADIUS);
-    const z = normal() * (0.04 + 0.12 * bulge);
-    glowPositions.set([x, y, Math.max(-0.3, Math.min(0.3, z))], i * 3);
+    const centerZ = Math.max(-0.02, Math.min(0.02, normal() * 0.02));
     color.setRGB(tile.r / 255, tile.g / 255, tile.b / 255, THREE.SRGBColorSpace);
     const gain = 0.8 * tile.strength / Math.max(color.r, color.g, color.b);
-    glowColors.set([color.r * gain, color.g * gain, color.b * gain], i * 3);
+    GLOW_DEPTH_SAMPLES.forEach((depth, j) => {
+      const offset = (i * GLOW_DEPTH_SAMPLES.length + j) * 3;
+      glowPositions.set([x, y, centerZ + depth * (0.04 + 0.12 * bulge)], offset);
+      glowColors.set([color.r * gain, color.g * gain, color.b * gain], offset);
+    });
   });
   const glowGeometry = new THREE.BufferGeometry();
   glowGeometry.setAttribute('position', new THREE.BufferAttribute(glowPositions, 3));
   glowGeometry.setAttribute('color', new THREE.BufferAttribute(glowColors, 3));
   const glowMaterial = new THREE.PointsMaterial({
-    size: 0.9, map: texture, vertexColors: true, transparent: true,
-    opacity: 0.42, depthWrite: false, blending: THREE.AdditiveBlending,
+    size: 1.0, map: texture, vertexColors: true, transparent: true,
+    opacity: 0.42 / GLOW_DEPTH_SAMPLES.length, depthWrite: false, blending: THREE.AdditiveBlending,
   });
   const glow = new THREE.Points(glowGeometry, glowMaterial);
   points.add(glow);
+
+  const brightPositions = new Float32Array(bright.length * 3);
+  const brightColors = new Float32Array(brightPositions.length);
+  bright.forEach((tile, i) => {
+    const x = (tile.x - width / 2) * scale;
+    const y = (height / 2 - tile.y) * scale;
+    brightPositions.set([x, y, Math.max(-0.2, Math.min(0.2, normal() * 0.08))], i * 3);
+    color.setRGB(tile.r / 255, tile.g / 255, tile.b / 255, THREE.SRGBColorSpace);
+    const gain = 1.4 * Math.sqrt(tile.strength) / Math.max(color.r, color.g, color.b);
+    brightColors.set([color.r * gain, color.g * gain, color.b * gain], i * 3);
+  });
+  const brightGeometry = new THREE.BufferGeometry();
+  brightGeometry.setAttribute('position', new THREE.BufferAttribute(brightPositions, 3));
+  brightGeometry.setAttribute('color', new THREE.BufferAttribute(brightColors, 3));
+  const brightMaterial = new THREE.PointsMaterial({
+    size: 0.8, map: texture, vertexColors: true, transparent: true,
+    opacity: 0.5, depthWrite: false, blending: THREE.AdditiveBlending,
+  });
+  points.add(new THREE.Points(brightGeometry, brightMaterial));
   points.add(accents);
 
   const normalDirection = new THREE.Vector3();
@@ -213,7 +259,8 @@ export function createGalaxy(image) {
       // Reduce accumulated disc light edge-on without dimming the sparse accents.
       const exposure = 0.22 + 0.78 * projection;
       material.opacity = 0.35 * exposure;
-      glowMaterial.opacity = 0.42 * exposure;
+      glowMaterial.opacity = 0.42 * exposure / GLOW_DEPTH_SAMPLES.length;
+      brightMaterial.opacity = 0.5 * exposure;
     },
     dispose() {
       geometry.dispose();
@@ -222,6 +269,8 @@ export function createGalaxy(image) {
       accentMaterial.dispose();
       glowGeometry.dispose();
       glowMaterial.dispose();
+      brightGeometry.dispose();
+      brightMaterial.dispose();
       texture.dispose();
     },
   };

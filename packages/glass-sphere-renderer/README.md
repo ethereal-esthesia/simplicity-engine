@@ -2,7 +2,10 @@
 
 Reusable browser renderer for the glass-sphere experiment. It owns the Three.js
 scene, renderer, controls, animation loop, and resize observer; the host supplies
-an element to render into and owns any page controls or error UI.
+an element to render into and owns any page controls or error UI. The globe
+rests on a taller matte black square base with a recessed outer edge and a
+softened live scene reflection, against a black or ocean-blue background. The
+reflection uses an additional scene render at a fixed 256 by 256 resolution.
 
 ## Install
 
@@ -14,13 +17,13 @@ versioned package archive for another app, run:
 npm pack ./packages/glass-sphere-renderer --pack-destination ./dist
 ```
 
-The archive at `artifacts/ethereal-esthesia-glass-sphere-renderer-0.3.2.tgz`
+The archive at `artifacts/ethereal-esthesia-glass-sphere-renderer-0.3.8.tgz`
 is the cross-repository distribution. Once the archive is committed and pushed,
 install it from a raw GitHub URL pinned to the exact engine commit, then commit
 the consuming app's lockfile:
 
 ```sh
-npm install https://raw.githubusercontent.com/ethereal-esthesia/simplicity-engine/<commit-sha>/packages/glass-sphere-renderer/artifacts/ethereal-esthesia-glass-sphere-renderer-0.3.2.tgz
+npm install https://raw.githubusercontent.com/ethereal-esthesia/simplicity-engine/<commit-sha>/packages/glass-sphere-renderer/artifacts/ethereal-esthesia-glass-sphere-renderer-0.3.8.tgz
 ```
 
 This keeps the package installable without publishing it to a package registry.
@@ -34,6 +37,7 @@ import { createGlassSphere } from '@ethereal-esthesia/glass-sphere-renderer';
 const sphere = createGlassSphere(document.querySelector('#scene'), {
   galaxyImage: imageData, // ImageData from a host-owned, decoded image
   snow: true,
+  background: 'black',
   reducedMotion: matchMedia('(prefers-reduced-motion: reduce)'),
   onContextLost() {
     // Show host-owned graphics context error UI.
@@ -41,6 +45,7 @@ const sphere = createGlassSphere(document.querySelector('#scene'), {
 });
 
 document.querySelector('#reset').addEventListener('click', sphere.reset);
+sphere.setBackground('ocean');
 
 // When the host removes the scene:
 sphere.dispose();
@@ -52,13 +57,21 @@ errors for the host to report. `reducedMotion` is an optional `MediaQueryList`;
 when omitted, the system preference is observed. `onContextLost` is an optional
 callback invoked if the WebGL context is lost.
 
+`background` defaults to `'black'`; set it to `'ocean'` for the ocean-blue
+background and lighting. Call `sphere.setBackground('black')` or
+`sphere.setBackground('ocean')` to switch an existing scene, including while
+reduced motion is enabled. Invalid values throw `TypeError`; calling after
+`dispose()` throws an error. The glass material itself is neutral in both modes.
+
 `galaxyImage` is optional 8-bit RGBA `ImageData` (or an object with `width`,
 `height`, and a `Uint8ClampedArray` or `Uint8Array` of RGBA bytes). It produces
 a deterministic rotating 3D point cloud. Local brightness peaks seed compact
 stars, while the remaining diffuse light is approximated by a bounded grid of
-larger, image-colored Gaussian glows. Both layers blend additively. A sparse
-set of compact accents remains visible as disc and glow exposure adapts to the
-viewing angle. Most stars
+larger, image-colored Gaussian glows distributed across bounded depth samples
+for smoother side views. A separate additive glow layer emphasizes
+extended bright areas such as a central bulge, rather than isolated stars.
+A sparse set of compact accents remains visible as disc and glow exposure
+adapts to the viewing angle. Most stars
 lie in a thin disc with a thicker central bulge; a smaller fraction form a 3D
 halo. The result is an artistic approximation, not reconstructed star positions
 or a mathematical best fit. A small brightness floor suppresses background
