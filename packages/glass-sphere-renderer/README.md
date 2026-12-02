@@ -14,12 +14,12 @@ versioned package archive for another app, run:
 npm pack ./packages/glass-sphere-renderer --pack-destination ./dist
 ```
 
-The checked-in archive at `artifacts/ethereal-esthesia-glass-sphere-renderer-0.1.1.tgz`
+The checked-in archive at `artifacts/ethereal-esthesia-glass-sphere-renderer-0.3.0.tgz`
 is the cross-repository distribution. Install it from a raw GitHub URL pinned
 to the exact engine commit, then commit the consuming app's lockfile:
 
 ```sh
-npm install https://raw.githubusercontent.com/ethereal-esthesia/simplicity-engine/<commit-sha>/packages/glass-sphere-renderer/artifacts/ethereal-esthesia-glass-sphere-renderer-0.1.1.tgz
+npm install https://raw.githubusercontent.com/ethereal-esthesia/simplicity-engine/<commit-sha>/packages/glass-sphere-renderer/artifacts/ethereal-esthesia-glass-sphere-renderer-0.3.0.tgz
 ```
 
 This keeps the package installable without publishing it to a package registry.
@@ -31,6 +31,7 @@ The package pins Three.js to `0.180.0`.
 import { createGlassSphere } from '@ethereal-esthesia/glass-sphere-renderer';
 
 const sphere = createGlassSphere(document.querySelector('#scene'), {
+  galaxyImage: imageData, // ImageData from a host-owned, decoded image
   snow: true,
   reducedMotion: matchMedia('(prefers-reduced-motion: reduce)'),
   onContextLost() {
@@ -49,8 +50,27 @@ container must have a measurable width and height. It throws initialization
 errors for the host to report. `reducedMotion` is an optional `MediaQueryList`;
 when omitted, the system preference is observed. `onContextLost` is an optional
 callback invoked if the WebGL context is lost.
+
+`galaxyImage` is optional 8-bit RGBA `ImageData` (or an object with `width`,
+`height`, and a `Uint8ClampedArray` or `Uint8Array` of RGBA bytes). It produces
+a deterministic rotating 3D point cloud from luminance-weighted image pixels.
+Each star is colored from its sampled pixel and drawn with a larger,
+pixel-area-sampled Gaussian blur. Most stars lie in a thin disc with a thicker
+central bulge; a smaller fraction form a diffuse 3D halo. Black and transparent
+pixels generate no stars, and the scene is dimmed when an image is supplied.
+There is no image plane or photographic backing. The galaxy rotates in its own
+plane rather than turning edge-on. The approach
+adapts LModL's `ImagePlot` (Shane Reilly et al., GPL-3.0-or-later). When no
+image is supplied, the sphere has no central object; this replaces the former
+flower. Black or fully transparent images produce an empty cloud. Invalid image
+data throws synchronously. The host owns image loading, CORS handling, and
+attribution. For detailed sampling with bounded memory, resize the image to at
+most 256 pixels on its longest side before reading its pixels. The renderer
+otherwise samples a regular grid of at most 65,536 locations.
+Galaxy rotation pauses when `reducedMotion.matches` is true.
+
 Set `snow: true` to add animated white flurries inside the glass sphere; the
-default is `false`, preserving the original scene. Snow sprites use a
+default is `false`. Snow sprites use a
 pixel-area sampled Gaussian with a circular cutoff, as described in
 [`docs/palette-mapping.md`](../../docs/palette-mapping.md). Snow animation
 pauses when `reducedMotion.matches` is true.

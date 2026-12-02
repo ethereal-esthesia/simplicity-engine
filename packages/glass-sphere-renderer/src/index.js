@@ -2,16 +2,19 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { createSnow } from './snow.js';
+import { createGalaxy } from './galaxy.js';
 
 export function createGlassSphere(container, {
   reducedMotion = matchMedia('(prefers-reduced-motion: reduce)'),
   onContextLost,
   snow = false,
+  galaxyImage,
 } = {}) {
   if (!container || typeof container.append !== 'function') {
     throw new TypeError('createGlassSphere requires a container element.');
   }
 
+  const galaxy = galaxyImage === undefined ? null : createGalaxy(galaxyImage);
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
   renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -22,11 +25,12 @@ export function createGlassSphere(container, {
   container.append(renderer.domElement);
 
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color('#263028');
+  scene.background = new THREE.Color(galaxy ? '#080d12' : '#263028');
   const pmrem = new THREE.PMREMGenerator(renderer);
   const room = new RoomEnvironment();
   const environment = pmrem.fromScene(room, 0.04);
   scene.environment = environment.texture;
+  if (galaxy) scene.environmentIntensity = 0.08;
   room.dispose();
   pmrem.dispose();
 
@@ -60,7 +64,9 @@ export function createGlassSphere(container, {
 
   const floor = new THREE.Mesh(
     new THREE.PlaneGeometry(200, 200),
-    new THREE.MeshStandardMaterial({ color: '#303b30', roughness: 0.88 }),
+    galaxy
+      ? new THREE.MeshBasicMaterial({ color: '#080d12', toneMapped: false })
+      : new THREE.MeshStandardMaterial({ color: '#303b30', roughness: 0.88 }),
   );
   floor.rotation.x = -Math.PI / 2;
   floor.position.y = -1.52;
@@ -97,35 +103,12 @@ export function createGlassSphere(container, {
     }),
   );
   glass.castShadow = false;
-  if (snow) glass.material.depthWrite = false;
+  if (snow || galaxy) glass.material.depthWrite = false;
   scene.add(glass);
 
   const forms = new THREE.Group();
   scene.add(forms);
-  const leafMaterial = new THREE.MeshPhysicalMaterial({
-    color: '#c4e7a4', roughness: 0.28, metalness: 0.12, side: THREE.DoubleSide,
-  });
-  const darkMaterial = new THREE.MeshStandardMaterial({ color: '#597f66', roughness: 0.4, metalness: 0.15, side: THREE.DoubleSide });
-  const leafGeometry = new THREE.SphereGeometry(1, 48, 32);
-  for (let i = 0; i < 7; i++) {
-    const leaf = new THREE.Mesh(leafGeometry, i % 3 === 0 ? darkMaterial : leafMaterial);
-    const angle = i * Math.PI * 2 / 7;
-    leaf.scale.set(0.23, 0.62, 0.08);
-    leaf.position.set(Math.sin(angle) * 0.38, -0.12 + (i % 3) * 0.14, Math.cos(angle) * 0.24);
-    leaf.rotation.set(Math.cos(angle) * 0.55, angle, -Math.sin(angle) * 0.68);
-    forms.add(leaf);
-  }
-  const center = new THREE.Mesh(
-    new THREE.SphereGeometry(0.22, 32, 24),
-    new THREE.MeshStandardMaterial({ color: '#eddaaa', metalness: 0.5, roughness: 0.23 }),
-  );
-  forms.add(center);
-  const stem = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.025, 0.035, 0.8, 16),
-    new THREE.MeshStandardMaterial({ color: '#a8be8b', metalness: 0.25, roughness: 0.4 }),
-  );
-  stem.position.y = -0.72;
-  forms.add(stem);
+  if (galaxy) forms.add(galaxy.points);
 
   const flurries = snow ? createSnow() : null;
   if (flurries) scene.add(flurries.points);
@@ -149,7 +132,7 @@ export function createGlassSphere(container, {
   let previousTime;
   renderer.setAnimationLoop(time => {
     if (!reducedMotion.matches) {
-      forms.rotation.y = time * 0.00012;
+      forms.rotation.z = time * 0.000035;
       if (previousTime !== undefined) flurries?.update(Math.min((time - previousTime) / 1000, 0.1));
     }
     previousTime = time;
@@ -169,6 +152,10 @@ export function createGlassSphere(container, {
       observer.disconnect();
       renderer.domElement.removeEventListener('webglcontextlost', handleContextLost);
       controls.dispose();
+      if (galaxy) {
+        forms.remove(galaxy.points);
+        galaxy.dispose();
+      }
       if (flurries) {
         scene.remove(flurries.points);
         flurries.dispose();

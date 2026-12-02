@@ -118,7 +118,8 @@ reported in the player window.
 ### Glass sphere experiment
 
 The standalone glass sphere experiment uses Three.js transmission and a local
-studio environment to render a refractive glass shell around 3D forms. Drag to
+studio environment to render a refractive glass shell. The reusable renderer can
+also display a point-cloud galaxy from host-supplied image data. Drag to
 orbit, scroll to zoom, and use **Reset view** to return to the initial camera.
 It does not change the main diagram application or require a network connection
 at runtime.
@@ -131,7 +132,7 @@ The Three.js scene is provided by the reusable
 [`@ethereal-esthesia/glass-sphere-renderer`](packages/glass-sphere-renderer/)
 workspace package. Its documented `createGlassSphere(container, options)` API
 returns `reset()` and `dispose()` methods; the package and Three.js dependency
-are pinned to versions `0.1.1` and `0.180.0`.
+are pinned to versions `0.3.0` and `0.180.0`.
 
 ## Repository layout
 
