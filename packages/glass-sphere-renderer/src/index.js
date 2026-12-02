@@ -1,10 +1,12 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { createSnow } from './snow.js';
 
 export function createGlassSphere(container, {
   reducedMotion = matchMedia('(prefers-reduced-motion: reduce)'),
   onContextLost,
+  snow = false,
 } = {}) {
   if (!container || typeof container.append !== 'function') {
     throw new TypeError('createGlassSphere requires a container element.');
@@ -95,6 +97,7 @@ export function createGlassSphere(container, {
     }),
   );
   glass.castShadow = false;
+  if (snow) glass.material.depthWrite = false;
   scene.add(glass);
 
   const forms = new THREE.Group();
@@ -124,6 +127,9 @@ export function createGlassSphere(container, {
   stem.position.y = -0.72;
   forms.add(stem);
 
+  const flurries = snow ? createSnow() : null;
+  if (flurries) scene.add(flurries.points);
+
   const resize = () => {
     const width = container.clientWidth;
     const height = container.clientHeight;
@@ -140,8 +146,13 @@ export function createGlassSphere(container, {
     onContextLost?.();
   };
   renderer.domElement.addEventListener('webglcontextlost', handleContextLost);
+  let previousTime;
   renderer.setAnimationLoop(time => {
-    if (!reducedMotion.matches) forms.rotation.y = time * 0.00012;
+    if (!reducedMotion.matches) {
+      forms.rotation.y = time * 0.00012;
+      if (previousTime !== undefined) flurries?.update(Math.min((time - previousTime) / 1000, 0.1));
+    }
+    previousTime = time;
     controls.update();
     renderer.render(scene, camera);
   });
@@ -158,6 +169,10 @@ export function createGlassSphere(container, {
       observer.disconnect();
       renderer.domElement.removeEventListener('webglcontextlost', handleContextLost);
       controls.dispose();
+      if (flurries) {
+        scene.remove(flurries.points);
+        flurries.dispose();
+      }
       const geometries = new Set();
       const materials = new Set();
       scene.traverse(object => {

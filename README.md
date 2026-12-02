@@ -131,7 +131,7 @@ The Three.js scene is provided by the reusable
 [`@ethereal-esthesia/glass-sphere-renderer`](packages/glass-sphere-renderer/)
 workspace package. Its documented `createGlassSphere(container, options)` API
 returns `reset()` and `dispose()` methods; the package and Three.js dependency
-are pinned to versions `0.1.0` and `0.180.0`.
+are pinned to versions `0.1.1` and `0.180.0`.
 
 ## Repository layout
 
