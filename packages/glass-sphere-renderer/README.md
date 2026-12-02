@@ -88,6 +88,30 @@ most 256 pixels on its longest side before reading its pixels. The renderer
 otherwise samples a regular grid of at most 65,536 locations.
 Galaxy rotation pauses when `reducedMotion.matches` is true.
 
+### Future galaxy depth profiles
+
+This is a design note, not current renderer behavior. Use the
+[NOIRLab NGC 891 edge-on image](https://noirlab.edu/public/images/iotw2023a/)
+as a reference for three separate 2D radius-versus-Gaussian-range profiles:
+
+- Stars: the dark central region.
+- Diffuse halo: the bright outer region.
+- Bright inner halo: the brightest inner region.
+
+For each component, its profile guides the Gaussian distribution along the
+third axis at a given radius. The top-down image alone determines each type's
+brightness and total; the edge-on profiles determine depth range, not intensity
+or count. This is an artistic modeling assumption: the dark dust lane does not
+establish the presence or absence of stars, and the result is not a scientific
+reconstruction. Range extraction, units, and normalization remain to be
+specified.
+
+Reference credit: KPNO/NOIRLab/NSF/AURA. Acknowledgments: PI M.T. Patterson
+(New Mexico State University); image processing Travis Rector (University of
+Alaska Anchorage), Mahdi Zamani & Davide de Martin. NOIRLab's
+[usage policy](https://noirlab.edu/public/copyright/) licenses images under
+[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) unless otherwise noted.
+
 Set `snow: true` to add animated white flurries inside the glass sphere; the
 default is `false`. Snow sprites use a
 pixel-area sampled Gaussian with a circular cutoff, as described in
