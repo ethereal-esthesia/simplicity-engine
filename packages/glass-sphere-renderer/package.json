@@ -1,0 +1,14 @@
+{
+  "name": "@ethereal-esthesia/glass-sphere-renderer",
+  "version": "0.1.0",
+  "description": "Reusable Three.js glass-sphere scene renderer",
+  "type": "module",
+  "exports": "./src/index.js",
+  "files": [
+    "README.md",
+    "src/"
+  ],
+  "dependencies": {
+    "three": "0.180.0"
+  }
+}

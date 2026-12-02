@@ -2,6 +2,9 @@
   "name": "simplicity-engine",
   "version": "0.1.0",
   "private": true,
+  "workspaces": [
+    "packages/glass-sphere-renderer"
+  ],
   "scripts": {
     "build:wasm": "node scripts/build-wasm.mjs",
     "build:diagram": "esbuild web/mermaid-renderer.mjs --bundle --platform=browser --format=esm --minify --outfile=web/generated/mermaid-renderer.mjs",
@@ -16,6 +19,7 @@
     "tauri": "tauri"
   },
   "dependencies": {
+    "@ethereal-esthesia/glass-sphere-renderer": "0.1.0",
     "mermaid": "12.3.0",
     "three": "0.180.0"
   },

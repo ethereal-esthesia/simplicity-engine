@@ -127,6 +127,11 @@ Run `npm run sphere:dev` for the Tauri app, or `npm run sphere:build` to build
 `target/release/glass-sphere`. For a browser, run `npm run build:sphere`, serve
 the repository with `python3 -m http.server`, and open
 `http://localhost:8000/demos/glass-sphere/web/`. WebGL is required.
+The Three.js scene is provided by the reusable
+[`@ethereal-esthesia/glass-sphere-renderer`](packages/glass-sphere-renderer/)
+workspace package. Its documented `createGlassSphere(container, options)` API
+returns `reset()` and `dispose()` methods; the package and Three.js dependency
+are pinned to versions `0.1.0` and `0.180.0`.
 
 ## Repository layout
 
