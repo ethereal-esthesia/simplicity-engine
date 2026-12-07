@@ -20,7 +20,7 @@
   },
   "dependencies": {
     "@ethereal-esthesia/glass-sphere-renderer": "0.4.0-experimental.2",
-    "mermaid": "12.3.0",
+    "mermaid": "12.4.1",
     "three": "0.180.0"
   },
   "devDependencies": {
